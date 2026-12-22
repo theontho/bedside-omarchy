@@ -10,7 +10,9 @@ Subcommands:
 
 from __future__ import annotations
 
+import contextlib
 import json
+import math
 import os
 import re
 import socket
@@ -66,9 +68,10 @@ def find_socket_path() -> str:
     uid_cand = f"/run/user/{os.getuid()}/bedside.sock"
     if os.path.exists(uid_cand):
         return uid_cand
-    try:
+    with contextlib.suppress(OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError):
         r = subprocess.run(
             ["bedside", "status", "--json"],
+            check=False,
             capture_output=True,
             text=True,
             timeout=2.0,
@@ -77,8 +80,6 @@ def find_socket_path() -> str:
             doc = json.loads(r.stdout)
             if isinstance(doc, dict) and doc.get("socket"):
                 return str(doc["socket"])
-    except Exception:
-        pass
     return uid_cand
 
 
@@ -200,7 +201,7 @@ def cmd_sensors() -> None:
             raw = payload.decode("utf-8", "replace")
         finally:
             s.close()
-    except Exception as exc:
+    except (OSError, EOFError, ValueError, struct.error) as exc:
         print(json.dumps({"ok": False, "error": str(exc)[:160], "groups": []}))
         return
 
@@ -236,7 +237,7 @@ def read_config_hosts() -> list[str]:
     try:
         with open(cfg_path, "r", encoding="utf-8", errors="replace") as fh:
             return parse_config_hosts_text(fh.read())
-    except Exception:
+    except OSError:
         return []
 
 
@@ -246,7 +247,7 @@ def pick_latest(rows: list[dict[str, Any]], key: str) -> float | None:
         if v is not None:
             try:
                 f = float(v)
-                if f == f:
+                if math.isfinite(f):
                     return f
             except (TypeError, ValueError):
                 pass
@@ -270,7 +271,7 @@ def summarize_export(doc: dict[str, Any], key_name: str, is_local: bool) -> dict
         for s in (doc.get("series") or [])
         if isinstance(s, dict) and s.get("name")
     }
-    for k in rows[-1].keys():
+    for k in rows[-1]:
         if k not in ("time", "unix"):
             series_names.add(k)
 
@@ -395,7 +396,7 @@ def poll_host(target: tuple[str, bool]) -> dict[str, Any]:
         cmd.extend(["--host", key_name])
     cmd.extend(["--since", "15s", "--metrics", "*", "--json"])
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=3.0)
+        r = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=3.0)
         if r.returncode != 0 or not r.stdout.strip():
             err = (r.stderr or "unreachable").strip().splitlines()
             return {
@@ -407,6 +408,15 @@ def poll_host(target: tuple[str, bool]) -> dict[str, Any]:
                 "error": (err[-1] if err else "unreachable")[:96],
             }
         doc = json.loads(r.stdout)
+        if not isinstance(doc, dict):
+            return {
+                "key": key_name,
+                "displayName": key_name or "local",
+                "host": key_name or "local",
+                "isLocal": is_local,
+                "online": False,
+                "error": "invalid JSON",
+            }
         return summarize_export(doc, key_name, is_local)
     except subprocess.TimeoutExpired:
         return {
@@ -417,7 +427,7 @@ def poll_host(target: tuple[str, bool]) -> dict[str, Any]:
             "online": False,
             "error": "timeout",
         }
-    except Exception as exc:
+    except (OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError) as exc:
         return {
             "key": key_name,
             "displayName": key_name or "local",
@@ -430,13 +440,20 @@ def poll_host(target: tuple[str, bool]) -> dict[str, Any]:
 
 def cmd_fleet() -> None:
     local_name = ""
-    try:
-        r = subprocess.run(["bedside", "status", "--json"], capture_output=True, text=True, timeout=1.5)
+    with contextlib.suppress(OSError, subprocess.SubprocessError, json.JSONDecodeError, ValueError):
+        r = subprocess.run(
+            ["bedside", "status", "--json"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )
         if r.stdout.strip():
             st = json.loads(r.stdout)
-            local_name = str((st.get("info") or {}).get("host") or "").strip()
-    except Exception:
-        pass
+            if isinstance(st, dict):
+                info = st.get("info")
+                if isinstance(info, dict):
+                    local_name = str(info.get("host") or "").strip()
 
     cfg_hosts = read_config_hosts()
     targets: list[tuple[str, bool]] = [("", True)]

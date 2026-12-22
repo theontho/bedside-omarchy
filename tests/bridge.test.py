@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+from typing import Any
 
 BRIDGE_PATH = Path(__file__).resolve().parent.parent / "helpers" / "bedside-bridge.py"
 spec = importlib.util.spec_from_file_location("bedside_bridge", BRIDGE_PATH)
 assert spec is not None and spec.loader is not None
-bridge = importlib.util.module_from_spec(spec)
+bridge: Any = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 
 
