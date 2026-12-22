@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate manifest & catalog JSON
+        run: |
+          jq -e '.schemaVersion == 1 and .id == "theontho.bedside" and (.kinds | index("bar-widget") != null)' manifest.json >/dev/null
+          jq -e . app/i18n/en.json >/dev/null
+          test -f "$(jq -r '.entryPoints.barWidget' manifest.json)"
+
+      - name: Run Model.js tests
+        run: node tests/model.test.js
+
+      - name: Lint, type-check, and test Python helper
+        run: |
+          python3 -m pip install --quiet ruff mypy
+          ruff check helpers tests
+          mypy --strict helpers/bedside-bridge.py tests/bridge.test.py
+          python3 tests/bridge.test.py

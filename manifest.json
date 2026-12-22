@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "theontho.bedside",
+  "name": "Bedside Hardware Monitor",
+  "version": "1.0.0",
+  "author": "theontho",
+  "description": "Live hardware monitor powered by bedside daemon (CPU, cores, GPU, NPU, memory, power, thermals, disks, network, sensors, fleet, and history)",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "app/Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Hardware Monitor",
+    "description": "Bedside-powered hardware telemetry and detail panel",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
