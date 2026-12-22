@@ -1,4 +1,4 @@
-# omarchy-bedside
+# bedside-omarchy
 
 An iStat Menus–style hardware monitor bar widget and rich popup panel for [Omarchy](https://omarchy.org), powered by the [bedside](https://github.com/theontho/bedside) daemon.
 
@@ -26,7 +26,7 @@ An iStat Menus–style hardware monitor bar widget and rich popup panel for [Oma
 ## Install
 
 ```sh
-omarchy plugin add https://github.com/theontho/omarchy-bedside.git --enable
+omarchy plugin add https://github.com/theontho/bedside-omarchy.git --enable
 ```
 
 Update later with:
